@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BIBLIOTECA ELITE V12 - REALISMO CINEMÁTICO</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root { 
+            --oro: #ffcc00; 
+            --madera: #1a0f06; 
+            /* Sombra ultra profunda para el lomo */
+            --sombra-lomo-negra: rgba(0,0,0,0.7);
+            --sombra-lomo-suave: rgba(0,0,0,0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+        
+        body { 
+            background: radial-gradient(circle, rgba(15,23,42,0.95) 0%, #020617 100%),
+                        url('https://www.transparenttextures.com/patterns/dark-wood.png'),
+                        var(--madera);
+            color: #fff; height: 100vh; overflow: hidden; 
+        }
+
+        header { 
+            height: 70px; padding: 0 5%; background: rgba(0,0,0,0.9); 
+            border-bottom: 3px solid var(--oro); display: flex; 
+            justify-content: space-between; align-items: center; z-index: 100;
+        }
+
+        #libreria { height: calc(100vh - 70px); overflow-y: auto; padding: 40px 5%; }
+        .shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 40px; max-width: 1200px; margin: 0 auto; }
+        .book-item { position: relative; border-bottom: 12px solid #000; box-shadow: 0 15px 30px rgba(0,0,0,0.6); }
+        .book-card { width: 100%; aspect-ratio: 2/3; cursor: pointer; transition: 0.4s; border-radius: 4px 10px 10px 4px; overflow: hidden; }
+        .book-card img { width: 100%; height: 100%; object-fit: cover; }
+        .book-card:hover { transform: translateY(-10px) rotateY(-5deg); }
+
+        /* --- LECTOR DE ALTO IMPACTO --- */
+        #lector-full { 
+            display: none; position: fixed; inset: 0; 
+            background: radial-gradient(circle, rgba(15,23,42,0.85) 0%, #000 100%),
+                        url('https://www.transparenttextures.com/patterns/dark-wood.png'), #1a1008;
+            z-index: 2000; flex-direction: column;
+        }
+
+        #container-book { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 20px; }
+
+        #zoom-layer { 
+            transition: transform 0.6s cubic-bezier(0.15, 0.9, 0.15, 1); 
+            display: flex; align-items: center; justify-content: center;
+            filter: drop-shadow(0 50px 100px rgba(0,0,0,1));
+        }
+
+        /* DISEÑO DE PÁGINA PROFESIONAL */
+        .page { 
+            background: #fff; overflow: hidden; position: relative;
+            background-image: url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.05);
+        }
+
+        /* LOMO ULTRA-REALISTA (DIVISIÓN CENTRAL) */
+        .lomo-deep-shadow {
+            position: absolute; top: 0; bottom: 0; width: 80px; z-index: 30;
+            pointer-events: none;
+        }
+
+        /* Lomo para hojas de la IZQUIERDA (Sombra a la derecha) */
+        .page:nth-child(odd) .lomo-deep-shadow {
+            right: 0;
+            background: linear-gradient(to left, 
+                var(--sombra-lomo-negra) 0%, 
+                rgba(0,0,0,0.5) 15%, 
+                rgba(0,0,0,0.2) 40%, 
+                transparent 100%);
+        }
+
+        /* Lomo para hojas de la DERECHA (Sombra a la izquierda) */
+        .page:nth-child(even) .lomo-deep-shadow {
+            left: 0;
+            background: linear-gradient(to right, 
+                var(--sombra-lomo-negra) 0%, 
+                rgba(0,0,0,0.5) 15%, 
+                rgba(0,0,0,0.2) 40%, 
+                transparent 100%);
+        }
+
+        /* Línea de costura (el hilo del libro) */
+        .binding-line {
+            position: absolute; top: 0; bottom: 0; width: 2px;
+            background: rgba(0,0,0,0.8); z-index: 40; opacity: 0.6;
+        }
+        .page:nth-child(odd) .binding-line { right: 0; }
+        .page:nth-child(even) .binding-line { left: 0; }
+
+        /* Brillo de curvatura en el borde externo */
+        .page-edge-glow {
+            position: absolute; top: 0; bottom: 0; width: 10px; z-index: 25; pointer-events: none;
+        }
+        .page:nth-child(odd) .page-edge-glow { right: 0; background: linear-gradient(to left, rgba(255,255,255,0.6), transparent); }
+        .page:nth-child(even) .page-edge-glow { left: 0; background: linear-gradient(to right, rgba(255,255,255,0.6), transparent); }
+
+        .page img { 
+            width: 100%; height: 100%; object-fit: fill;
+            filter: contrast(1.1) brightness(1.02);
+            mix-blend-mode: multiply; /* IMPORTANTE: La sombra se funde con el texto del PDF */
+        }
+
+        /* UI */
+        .ui-top { padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.95); border-bottom: 2px solid var(--oro); }
+        .paginacion-marcador { background: linear-gradient(135deg, var(--oro), #b8860b); color: #000; padding: 10px 25px; border-radius: 50px; font-weight: 900; box-shadow: 0 0 20px rgba(255,204,0,0.3); }
+        .btn-ui { background: var(--oro); color: #000; border: none; padding: 12px 24px; border-radius: 10px; font-weight: 900; cursor: pointer; transition: 0.3s; }
+        .btn-ui:hover { transform: scale(1.1); background: #fff; }
+
+        .footer-lector { padding: 20px; background: rgba(0,0,0,0.95); display: flex; justify-content: center; gap: 40px; }
+        .del-btn { position: absolute; top: -12px; right: -12px; background: #ef4444; color: white; border: 3px solid #fff; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-weight: 900; }
+        
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 3000; align-items: center; justify-content: center; }
+        .modal-caja { background: #0f172a; padding: 40px; border-radius: 20px; width: 90%; max-width: 450px; border: 2px solid var(--oro); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1 style="color:var(--oro); letter-spacing: 2px;"><i class="fas fa-crown"></i> ELITE V12</h1>
+        <button class="btn-ui" onclick="abrirModal()">+ SUBIR OBRA</button>
+    </header>
+
+    <div id="libreria"><div class="shelf-grid" id="grid-libros"></div></div>
+
+    <div id="lector-full">
+        <div class="ui-top">
+            <button onclick="cerrarLector()" style="color:var(--oro); background:none; border:none; font-size: 3rem; cursor: pointer;"><i class="fas fa-times-circle"></i></button>
+            <div class="paginacion-marcador" id="pagi-label">PORTADA</div>
+            <div style="display: flex; gap: 15px;">
+                <button class="btn-ui" onclick="ajustarZoom(0.25)"><i class="fas fa-search-plus"></i></button>
+                <button class="btn-ui" onclick="ajustarZoom(-0.25)"><i class="fas fa-search-minus"></i></button>
+                <button class="btn-ui" onclick="autoEnfoque()"><i class="fas fa-compress-arrows-alt"></i></button>
+            </div>
+        </div>
+
+        <div id="container-book">
+            <div id="zoom-layer">
+                <div id="my-flipbook"></div>
+            </div>
+        </div>
+
+        <div class="footer-lector">
+            <button class="btn-ui" onclick="flipBook.flipPrev()"><i class="fas fa-chevron-left"></i> ATRÁS</button>
+            <button class="btn-ui" onclick="flipBook.flipNext()">ADELANTE <i class="fas fa-chevron-right"></i></button>
+        </div>
+    </div>
+
+    <audio id="audio-flip" src="https://www.soundjay.com/misc/sounds/page-flip-01a.mp3"></audio>
+
+    <div class="modal" id="modal-subir">
+        <div class="modal-caja">
+            <h3 style="color:var(--oro); text-align:center; margin-bottom:20px; font-size: 1.5rem;">AÑADIR A LA COLECCIÓN</h3>
+            <input type="text" id="t-libro" placeholder="Título del Libro" style="width:100%; padding:15px; margin-bottom:15px; border-radius:8px; border:none; background: #1e293b; color: #fff;">
+            <input type="file" id="f-pdf" accept=".pdf" style="color:#fff; margin-bottom:15px; width:100%;">
+            <input type="file" id="f-img" accept="image/*" style="color:#fff; margin-bottom:25px; width:100%;">
+            <button class="btn-ui" style="width:100%;" onclick="guardarLibro()">GUARDAR LIBRO</button>
+            <button onclick="cerrarModal()" style="width:100%; color:gray; background:none; border:none; margin-top:15px; cursor:pointer;">Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        const pdfjs = window['pdfjs-dist/build/pdf'];
+        pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+        
+        let db, flipBook, docActual = null, levelZoom = 1.0;
+        let bW, bH;
+
+        const req = indexedDB.open("BibliotecaEliteV12", 1);
+        req.onupgradeneeded = e => e.target.result.createObjectStore("libros", { keyPath: "id", autoIncrement: true });
+        req.onsuccess = e => { db = e.target.result; refrescar(); };
+
+        function refrescar() {
+            const grid = document.getElementById('grid-libros'); grid.innerHTML = "";
+            db.transaction("libros").objectStore("libros").openCursor().onsuccess = e => {
+                const c = e.target.result; if(!c) return;
+                const div = document.createElement('div'); div.className = 'book-item';
+                div.innerHTML = `<button class="del-btn" onclick="borrar(${c.value.id})">×</button>
+                    <div class="book-card" onclick="abrir(${c.value.id})"><img src="${c.value.portada}"></div>
+                    <p style="text-align:center; padding:15px; color:var(--oro); font-weight:900; font-size:0.8rem;">${c.value.titulo.toUpperCase()}</p>`;
+                grid.appendChild(div); c.continue();
+            };
+        }
+
+        async function guardarLibro() {
+            const t = document.getElementById('t-libro').value, fPdf = document.getElementById('f-pdf').files[0], fImg = document.getElementById('f-img').files[0];
+            if(!t || !fPdf || !fImg) return alert("Faltan datos.");
+            const libro = { titulo: t, pdf: await fPdf.arrayBuffer(), portada: await new Promise(r => { const rd = new FileReader(); rd.onload = e => r(e.target.result); rd.readAsDataURL(fImg); }) };
+            db.transaction("libros", "readwrite").objectStore("libros").add(libro).onsuccess = () => { refrescar(); cerrarModal(); };
+        }
+
+        async function abrir(id) {
+            db.transaction("libros").objectStore("libros").get(id).onsuccess = async e => {
+                const libro = e.target.result;
+                document.getElementById('lector-full').style.display = 'flex';
+                docActual = await pdfjs.getDocument({ data: libro.pdf }).promise;
+                renderLibro(libro.portada);
+            };
+        }
+
+        async function renderLibro(pSrc) {
+            const container = document.getElementById('my-flipbook');
+            container.innerHTML = "";
+            const isMob = window.innerWidth < 768;
+            
+            bW = isMob ? window.innerWidth * 0.9 : 500;
+            bH = bW * 1.4;
+
+            // Portada
+            const cover = document.createElement('div'); cover.className = "page";
+            cover.innerHTML = `<img src="${pSrc}">`;
+            container.appendChild(cover);
+
+            // Páginas HD con Sombra de Lomo "Agresiva"
+            for (let i = 1; i <= Math.min(docActual.numPages, 45); i++) {
+                const page = await docActual.getPage(i);
+                const vp = page.getViewport({ scale: 4.0 }); 
+                const can = document.createElement('canvas');
+                const ctx = can.getContext('2d');
+                can.height = vp.height; can.width = vp.width;
+                await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                
+                const pDiv = document.createElement('div'); pDiv.className = "page";
+                pDiv.innerHTML = `
+                    <div class="lomo-deep-shadow"></div>
+                    <div class="binding-line"></div>
+                    <div class="page-edge-glow"></div>
+                    <img src="${can.toDataURL('image/jpeg', 0.88)}">
+                `;
+                container.appendChild(pDiv);
+            }
+
+            if(flipBook) flipBook.destroy();
+
+            flipBook = new St.PageFlip(container, {
+                width: bW, height: bH,
+                showCover: true,
+                drawShadow: true,
+                maxShadowOpacity: 1.0, // Sombra de paso de página máxima
+                flippingTime: 1400,    // Más lento = más majestuoso
+                usePortrait: isMob,
+                clickEventForward: true, // PERMITE PASAR DESDE EL CENTRO/LATERALES
+                showPageCorners: true,
+                swipeDistance: 30
+            });
+
+            flipBook.loadFromHTML(document.querySelectorAll('.page'));
+            
+            flipBook.on('flip', (e) => {
+                const s = document.getElementById('audio-flip'); s.currentTime=0; s.play();
+                document.getElementById('pagi-label').innerText = `PÁGINA ${e.data + 1} / ${docActual.numPages}`;
+            });
+
+            setTimeout(autoEnfoque, 400); 
+        }
+
+        function autoEnfoque() {
+            if(!flipBook) return;
+            const cont = document.getElementById('container-book');
+            const totalW = flipBook.getSettings().usePortrait ? bW : bW * 2;
+            const scale = Math.min((cont.clientWidth - 40) / totalW, (cont.clientHeight - 40) / bH);
+            levelZoom = scale;
+            aplicarZoom();
+        }
+
+        function ajustarZoom(n) { levelZoom += n; aplicarZoom(); }
+        function aplicarZoom() {
+            levelZoom = Math.min(Math.max(levelZoom, 0.1), 3.0);
+            document.getElementById('zoom-layer').style.transform = `scale(${levelZoom})`;
+        }
+
+        function cerrarLector() {
+            if(flipBook) { flipBook.destroy(); flipBook = null; }
+            document.getElementById('lector-full').style.display = 'none';
+            document.getElementById('libreria').style.display = 'block';
+            window.scrollTo(0, 0);
+        }
+
+        function abrirModal() { document.getElementById('modal-subir').style.display = 'flex'; }
+        function cerrarModal() { document.getElementById('modal-subir').style.display = 'none'; }
+        function borrar(id) { if(confirm("¿Eliminar?")) db.transaction("libros", "readwrite").objectStore("libros").delete(id).onsuccess = refrescar; }
+        
+        window.addEventListener('resize', () => { if(flipBook) autoEnfoque(); });
+    </script>
+</body>
+</html>
